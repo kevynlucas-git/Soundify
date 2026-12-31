@@ -28,14 +28,23 @@ jobs:
       - name: Install Android SDK
         run: |
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "Android sdkmanager was not found" >&2
+            exit 1
+          fi
           yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Grant Gradle permissions
-        run: chmod +x gradlew
+      - name: Download Gradle
+        run: |
+          curl --fail --location --retry 3 \
+            https://services.gradle.org/distributions/gradle-8.11.1-bin.zip \
+            --output "$RUNNER_TEMP/gradle-8.11.1-bin.zip"
+          unzip -q "$RUNNER_TEMP/gradle-8.11.1-bin.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-8.11.1/bin" >> "$GITHUB_PATH"
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
